@@ -81,7 +81,7 @@ function marcarConectandoFluido() {
 
 function marcarDesconectadoSuave() {
   if (temporizadorDesconexion) return;
-  
+
   temporizadorDesconexion = setTimeout(() => {
     ultimaVezDatos = 0;
     const badge = document.getElementById('statusBadge');
@@ -120,7 +120,10 @@ function escucharFirebase() {
 
   refSensoresActual.on('value', (snap) => {
     const data = snap.val();
-    if (data && data.timestamp && (Date.now() - data.timestamp < 20000)) {
+    const rawTs = data && data.timestamp !== undefined ? Number(data.timestamp) : 0;
+    const tsMs = rawTs > 0 && rawTs < 10000000000 ? rawTs * 1000 : rawTs;
+
+    if (data && tsMs && (Date.now() - tsMs < 20000)) {
       if (temporizadorDesconexion) {
         clearTimeout(temporizadorDesconexion);
         temporizadorDesconexion = null;
@@ -205,7 +208,7 @@ function simularControlPID(phActual) {
   if (!errEl || isNaN(phActual)) return;
 
   errEl.innerText = (errorPh >= 0 ? "+" : "") + errorPh.toFixed(2) + " pH";
-  
+
   if (Math.abs(errorPh) > 0.4) {
     pwmEl.innerText = "85 %";
     stateEl.innerText = "Corrigiendo...";
@@ -239,20 +242,19 @@ function toggleActuador(act, estado) {
 function actualizarBotonUI(id, estado) {
   const btn = document.getElementById('btn-' + id);
   if (btn) btn.checked = Boolean(estado);
-  
+
   const statusEl = document.getElementById(
-    id === 'bomba_principal' ? 'statusBombaPrincipal' : 
-    id === 'bomba_muestreo' ? 'statusBomba2' : 
-    id === 'peltier' || id === 'raices_peltier' ? (id === 'raices_peltier' ? 'statusRaicesPeltier' : 'statusPeltier') : 
-    id === 'bypass' ? 'statusBypass' : 
+    id === 'bomba_principal' ? 'statusBombaPrincipal' :
+    id === 'bomba_muestreo' ? 'statusBomba2' :
+    id === 'peltier' || id === 'raices_peltier' ? (id === 'raices_peltier' ? 'statusRaicesPeltier' : 'statusPeltier') :
+    id === 'bypass' ? 'statusBypass' :
     id === 'inyeccion' ? 'statusInyeccion' : 'statusBombaAire'
   );
-  
+
   if (statusEl) {
     statusEl.innerHTML = `<span class="status-dot" style="background:${estado ? 'var(--green-bright)' : 'var(--danger)'}"></span> ${estado ? 'ENCENDIDO' : 'APAGADO'}`;
   }
 
-  // Sincronizar Diagrama Esquemático Hidráulico Interactivo
   if (id === 'bomba_principal') {
     const p1 = document.getElementById('pipeFlow1');
     const p2 = document.getElementById('pipeFlow2');
@@ -387,7 +389,7 @@ function registrarCalibracionSonda(tipo) {
   const hoy = new Date().toLocaleDateString('es-MX');
   const horaActual = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
   const fechaCompleta = `${hoy} ${horaActual}`;
-  
+
   let eventoDesc = "";
   let idLabel = "";
 
@@ -408,7 +410,7 @@ function registrarCalibracionSonda(tipo) {
 
   const rolActual = typeof userRole !== 'undefined' ? userRole : localStorage.getItem("hidro_role");
   const rolOperador = rolActual === 'admin' ? 'H.A.G.D.R.' : 'Hidrouser';
-  
+
   database.ref('mantenimiento/eventos').push({
     evento: eventoDesc,
     usuario: rolOperador,
@@ -476,13 +478,13 @@ function abrirModalPush() {
     else alert("Tu navegador no soporta notificaciones Web Push.");
     return;
   }
-  
+
   Notification.requestPermission().then((permission) => {
     if (permission === 'granted') {
       navigator.serviceWorker.register('./firebase-messaging-sw.js').then((registration) => {
-        messaging.getToken({ 
+        messaging.getToken({
           serviceWorkerRegistration: registration,
-          vapidKey: 'BJBLJ1psCydMWxnpj3LX5TbH6ev9Br8EjHgoBUdniqs2DHwm-5o2m20UW-TRyIUGT5ZFPQaoRgJSEKX1VCE2-M4' 
+          vapidKey: 'BJBLJ1psCydMWxnpj3LX5TbH6ev9Br8EjHgoBUdniqs2DHwm-5o2m20UW-TRyIUGT5ZFPQaoRgJSEKX1VCE2-M4'
         }).then((currentToken) => {
           if (currentToken) {
             tokenPushPendiente = currentToken;
@@ -535,7 +537,7 @@ function iniciarCalibracionGuiada(tipo) {
 
   modal.classList.remove('hidden');
   let titulo = tipo === 'ph' ? 'Calibración Sonda pH' : tipo === 'ec' ? 'Calibración Sonda CE' : 'Calibración Offset Temperatura';
-  
+
   content.innerHTML = `
     <h4 style="color: var(--green-bright); margin-bottom: 5px;">${titulo} - Paso 1 de 3</h4>
     <p>1. Limpie cuidadosamente la sonda con agua destilada y séquela con un paño suave.</p>
@@ -580,7 +582,5 @@ function cargarHistorialFirebase() {
     if (!tbody) return;
 
     if (!data) return;
-    
-    // El renderizado detallado de lecturas se sincroniza con el módulo de exportación/gráficas
   });
 }

@@ -1,89 +1,20 @@
-#include <Arduino.h>
-#include <WiFi.h>
-#include <FirebaseESP32.h>
+// --- Pines de Relés Optoacoplados (Lógica inversa: LOW = ON) ---
+const int RELE_PELTIER_NFT = 16; // Celda Peltier 1 (Sistema NFT)
+const int RELE_PELTIER_DWC = 17; // Celda Peltier 2 (Raíz Flotante)
+const int RELE_BOMBA_O2    = 18; // Bomba de Oxígeno / Aireador DWC
 
-#define WIFI_SSID ""
-#define WIFI_PASSWORD ""
+void controlarClimaYOxigeno(float tempNFT, float tempDWC) {
+  // 1. Sincronización térmica independiente por tanque (Objetivo < 22°C)
+  digitalWrite(RELE_PELTIER_NFT, (tempNFT > 22.0) ? LOW : HIGH);
+  digitalWrite(RELE_PELTIER_DWC, (tempDWC > 22.0) ? LOW : HIGH);
 
-#define FIREBASE_HOST "" 
-#define FIREBASE_AUTH ""
-
-FirebaseData firebaseData;
-FirebaseConfig config;
-FirebaseAuth auth;
-
-float sim_ph = 6.2;
-float sim_ec = 1.4;
-float sim_temp = 22.5;
-float sim_hum = 65.0;
-
-void setup() {
-  Serial.begin(115200); 
-  delay(1000);
-
-  Serial.printf("\n[Wi-Fi] Conectando a %s", WIFI_SSID);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
+  // 2. Control de Oxigenación en Raíz Flotante (DWC)
+  // Si el agua está tibia (> 21.5°C), fuerza oxigenación continua
+  if (tempDWC > 21.5) {
+    digitalWrite(RELE_BOMBA_O2, LOW); // Aireador encendido continuo
+  } else {
+    // Ciclo de ahorro energético: 15 min ON / 15 min OFF
+    bool cicloActivo = (millis() / 900000) % 2 == 0;
+    digitalWrite(RELE_BOMBA_O2, cicloActivo ? LOW : HIGH);
   }
-  Serial.println("\n[Wi-Fi] ¡Conectado con éxito!");
-  Serial.printf("[IP] Dirección IP local: %s\n", WiFi.localIP().toString().c_str());
-
-  
-  config.host = FIREBASE_HOST;
-  config.signer.tokens.legacy_token = FIREBASE_AUTH;
-  
-  Firebase.begin(&config, &auth);
-  Firebase.reconnectWiFi(true);
-  Serial.println("[Firebase] Conexión inicializada correctamente.");
-  Serial.println("----------------------------------------");
-}
-
-void loop() {
-  
-  sim_ph += (random(-10, 11) / 100.0);    
-  sim_ec += (random(-5, 6) / 100.0);      
-  sim_temp += (random(-3, 4) / 10.0);  
-  sim_hum += (random(-20, 21) / 10.0);
-
-  
-  if (sim_ph < 5.0 || sim_ph > 7.5) sim_ph = 6.2;
-  if (sim_ec < 0.8 || sim_ec > 2.5) sim_ec = 1.4;
-  if (sim_temp < 17.0 || sim_temp > 30.0) sim_temp = 22.5;
-  if (sim_hum < 40.0 || sim_hum > 90.0) sim_hum = 65.0;
-
-  
-  Firebase.setFloat(firebaseData, "/sensores/ph", sim_ph);
-  Firebase.setFloat(firebaseData, "/sensores/ec", sim_ec);
-  Firebase.setFloat(firebaseData, "/sensores/temperatura", sim_temp);
-  Firebase.setFloat(firebaseData, "/sensores/humedad", sim_hum);
-  
-  Serial.printf("[TELEMETRÍA] pH: %.2f | EC: %.2f mS/cm | Temp: %.2f°C | Hum: %.2f%%\n", sim_ph, sim_ec, sim_temp, sim_hum);
-
-  if (Firebase.getBool(firebaseData, "/actuadores/bomba_muestreo")) {
-    bool estadoBomba2 = firebaseData.boolData();
-    if (estadoBomba2) {
-      Serial.println("[ACTUADOR] Bomba Secundaria: ENCENDIDA desde la Web");
-      
-    } else {
-      Serial.println("[ACTUADOR] Bomba Secundaria: APAGADA desde la Web");
-      
-    }
-  }
-
-  
-  if (Firebase.getBool(firebaseData, "/actuadores/peltier")) {
-    bool estadoPeltier = firebaseData.boolData();
-    if (estadoPeltier) {
-      Serial.println("[ACTUADOR] Placa Peltier: ENCENDIDA (Enfriando)");
-    
-    } else {
-      Serial.println("[ACTUADOR] Placa Peltier: APAGADA (En reposo)");
-      
-    }
-  }
-
-  Serial.println("----------------------------------------");
-  delay(4000);
 }
