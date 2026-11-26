@@ -190,7 +190,7 @@ function escucharFirebase() {
         actualizarBotonUI('peltier', act.peltier);
         actualizarBotonUI('bypass', act.bypass);
         actualizarBotonUI('inyeccion', act.inyeccion);
-        actualizarUI Buzzer(Boolean(act.alarma_buzzer));
+        actualizarUIBuzzer(Boolean(act.alarma_buzzer));
       } else {
         actualizarBotonUI('raices_peltier', act.peltier);
         actualizarBotonUI('bomba_aire', act.bomba_aire);
