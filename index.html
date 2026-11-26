@@ -542,6 +542,21 @@
                 </div>
                 <label class="switch"><input type="checkbox" id="btn-inyeccion" onchange="toggleActuador('inyeccion', this.checked)"><span class="slider"></span></label>
               </div>
+
+              <!-- CONTROL MANUAL DE ALARMA BUZZER -->
+              <div class="control-item" id="item-alarma_buzzer">
+                <div class="actuator-info">
+                  <div class="actuator-icon-wrapper"><i class="fa-solid fa-volume-high actuator-icon" style="color: var(--warning);"></i></div>
+                  <div>
+                    <strong>Alarma Buzzer</strong>
+                    <span>Prueba Manual (actuadores/alarma_buzzer)</span>
+                    <div class="actuator-status" id="statusBuzzerManual"><span class="status-dot" style="background:var(--text-muted)"></span> INACTIVO</div>
+                  </div>
+                </div>
+                <button type="button" id="btnBuzzerManual" class="btn-add" style="font-size: 0.78rem; padding: 9px 14px; white-space: nowrap;" onclick="toggleBuzzerManual()">
+                  <i class="fa-solid fa-volume-high"></i> Probar Alarma Buzzer
+                </button>
+              </div>
             </div>
 
             <div class="control-grid hidden" id="gridActuadoresRaices">
