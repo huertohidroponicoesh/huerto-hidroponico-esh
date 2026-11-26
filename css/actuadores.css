@@ -203,6 +203,34 @@ input:checked + .slider:before {
   transform: translateX(24px); 
 }
 
+/* Botón de prueba manual del Buzzer */
+.btn-buzzer-test {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 209, 102, 0.35);
+  background: rgba(255, 209, 102, 0.12);
+  color: var(--warning);
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.25s ease;
+  flex-shrink: 0;
+}
+
+.btn-buzzer-test:hover {
+  background: rgba(255, 209, 102, 0.22);
+  transform: translateY(-1px);
+}
+
+.btn-buzzer-test.active {
+  background: rgba(255, 93, 103, 0.22);
+  border-color: rgba(255, 93, 103, 0.55);
+  color: var(--danger);
+}
+
 /* --- REDISEÑO PREMIUM: PROGRAMADOR AUTOMÁTICO --- */
 .scheduler-hud-card {
   background: rgba(12, 35, 28, 0.75);
@@ -306,4 +334,5 @@ input:checked + .slider:before {
 }
 
 body.role-guest .admin-only { display: none !important; }
-body.role-guest .control-item .switch { pointer-events: none; opacity: 0.3; filter: grayscale(1); }
+body.role-guest .control-item .switch,
+body.role-guest .btn-buzzer-test { pointer-events: none; opacity: 0.3; filter: grayscale(1); }

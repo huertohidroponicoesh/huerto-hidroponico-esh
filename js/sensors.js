@@ -10,16 +10,16 @@ let refActuadoresActual = null;
 let ultimaAlertaRegistrada = 0;
 let temporizadorDesconexion = null;
 let tokenPushPendiente = null;
+let buzzerManualActivo = false;
 
 let currentThresholds = {
   phMin: 5.5, phMax: 6.5,
   ecMin: 2.0, ecMax: 2.5,
-  tempMin: 18.0, tempMax: 24.0
+  tempMin: 19.0, tempMax: 26.0
 };
 
 document.addEventListener("DOMContentLoaded", () => {
   escucharFirebase();
-  cargarHistorialFirebase();
   cargarMantenimientoFirebase();
   cargarUmbralesFirebase();
   cargarHistorialAlertasFirebase();
@@ -55,12 +55,12 @@ function cambiarHuerto(tipo) {
   const gridRaices = document.getElementById('gridActuadoresRaices');
 
   if (tipo === 'nft') {
-    titleEl.innerText = "Huerto NFT Principal";
+    if (titleEl) titleEl.innerText = "Huerto NFT Principal";
     if (cardCe) cardCe.classList.remove('hidden');
     if (gridNft) gridNft.classList.remove('hidden');
     if (gridRaices) gridRaices.classList.add('hidden');
   } else {
-    titleEl.innerText = "Huerto Raíces Flotantes";
+    if (titleEl) titleEl.innerText = "Huerto Raíces Flotantes";
     if (cardCe) cardCe.classList.add('hidden');
     if (gridNft) gridNft.classList.add('hidden');
     if (gridRaices) gridRaices.classList.remove('hidden');
@@ -152,10 +152,10 @@ function escucharFirebase() {
       if (tempVal) tempVal.innerHTML = (data.temperatura !== undefined ? Number(data.temperatura).toFixed(1) : '--') + '<small> °C</small>';
       if (humVal) humVal.innerHTML = (data.humedad !== undefined ? Math.round(data.humedad) : '--') + '<small> %</small>';
 
-      if (document.getElementById('phBar')) document.getElementById('phBar').style.width = Math.min(100, (data.ph / 14) * 100) + '%';
-      if (document.getElementById('ecBar')) document.getElementById('ecBar').style.width = Math.min(100, (data.ec / 4) * 100) + '%';
-      if (document.getElementById('tempBar')) document.getElementById('tempBar').style.width = Math.min(100, (data.temperatura / 50) * 100) + '%';
-      if (document.getElementById('humBar')) document.getElementById('humBar').style.width = (data.humedad || 0) + '%';
+      if (document.getElementById('phBar')) document.getElementById('phBar').style.width = Math.min(100, Math.max(0, (data.ph / 14) * 100)) + '%';
+      if (document.getElementById('ecBar')) document.getElementById('ecBar').style.width = Math.min(100, Math.max(0, (data.ec / 4) * 100)) + '%';
+      if (document.getElementById('tempBar')) document.getElementById('tempBar').style.width = Math.min(100, Math.max(0, (data.temperatura / 50) * 100)) + '%';
+      if (document.getElementById('humBar')) document.getElementById('humBar').style.width = Math.min(100, Math.max(0, data.humedad || 0)) + '%';
 
       simularControlPID(data.ph);
       evaluarAlertasAnomalias(data);
@@ -167,9 +167,9 @@ function escucharFirebase() {
   database.ref('diagnostico').on('value', (snap) => {
     const diag = snap.val();
     if (diag) {
-      if (document.getElementById('diagRssi')) document.getElementById('diagRssi').innerText = (diag.rssi || '--') + ' dBm';
-      if (document.getElementById('diagUptime')) document.getElementById('diagUptime').innerText = (diag.uptime || '--') + ' min';
-      if (document.getElementById('diagHeap')) document.getElementById('diagHeap').innerText = (diag.heap || '--') + ' KB';
+      if (document.getElementById('diagRssi')) document.getElementById('diagRssi').innerText = (diag.rssi !== undefined ? diag.rssi : '--') + ' dBm';
+      if (document.getElementById('diagUptime')) document.getElementById('diagUptime').innerText = (diag.uptime !== undefined ? diag.uptime : '--') + ' min';
+      if (document.getElementById('diagHeap')) document.getElementById('diagHeap').innerText = (diag.heap !== undefined ? diag.heap : '--') + ' KB';
     }
   });
 
@@ -190,12 +190,42 @@ function escucharFirebase() {
         actualizarBotonUI('peltier', act.peltier);
         actualizarBotonUI('bypass', act.bypass);
         actualizarBotonUI('inyeccion', act.inyeccion);
+        actualizarUI Buzzer(Boolean(act.alarma_buzzer));
       } else {
         actualizarBotonUI('raices_peltier', act.peltier);
         actualizarBotonUI('bomba_aire', act.bomba_aire);
       }
     }
   });
+}
+
+function toggleBuzzerManual() {
+  const rolActual = typeof userRole !== 'undefined' ? userRole : localStorage.getItem("hidro_role");
+  if (rolActual === 'guest') {
+    if (typeof mostrarToast === 'function') mostrarToast("Acceso Restringido", "Modo monitor solo lectura", "warning");
+    return;
+  }
+
+  const nuevoEstado = !buzzerManualActivo;
+  actualizarUIBuzzer(nuevoEstado);
+  database.ref('actuadores/alarma_buzzer').set(nuevoEstado);
+}
+
+function actualizarUIBuzzer(estado) {
+  buzzerManualActivo = Boolean(estado);
+  const btn = document.getElementById('btnBuzzerManual');
+  const statusEl = document.getElementById('statusBuzzerManual');
+
+  if (btn) {
+    btn.classList.toggle('active', buzzerManualActivo);
+    btn.innerHTML = buzzerManualActivo
+      ? `<i class="fa-solid fa-volume-xmark"></i> Detener Buzzer`
+      : `<i class="fa-solid fa-volume-high"></i> Probar Alarma Buzzer`;
+  }
+
+  if (statusEl) {
+    statusEl.innerHTML = `<span class="status-dot" style="background:${buzzerManualActivo ? 'var(--warning)' : 'var(--text-muted)'}"></span> ${buzzerManualActivo ? 'PRUEBA ACTIVA' : 'INACTIVO'}`;
+  }
 }
 
 function simularControlPID(phActual) {
@@ -573,14 +603,4 @@ function ejecutarPasoCalibracion(tipo, paso) {
 function cerrarModalCalibracion() {
   const modal = document.getElementById('calibrationModal');
   if (modal) modal.classList.add('hidden');
-}
-
-function cargarHistorialFirebase() {
-  database.ref('historial').limitToLast(50).on('value', (snap) => {
-    const data = snap.val();
-    const tbody = document.getElementById('tablaHistorialBody');
-    if (!tbody) return;
-
-    if (!data) return;
-  });
 }
